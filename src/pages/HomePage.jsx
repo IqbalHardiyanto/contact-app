@@ -1,31 +1,53 @@
-import React from "react";
-import ContactList from "../components/ContactList";
-import SearchBar from "../components/SearchBar";
-import { deleteContact, getContacts } from "../utils/data";
+import React from 'react';
+import { useSearchParams } from 'react-router-dom';
+import ContactList from '../components/ContactList';
+import SearchBar from '../components/SearchBar';
+import { deleteContact, getContacts } from '../utils/api';
+import { LocaleConsumer } from '../contexts/LocaleContext';
 
+function HomePageWrapper() {
+    const [searchParams, setSearchParams] = useSearchParams();
+
+    const keyword = searchParams.get('keyword');
+
+    function changeSearchParams(keyword) {
+        setSearchParams({ keyword });
+    }
+
+    return <HomePage defaultKeyword={keyword} keywordChange={changeSearchParams} />
+}
 
 class HomePage extends React.Component {
     constructor(props) {
         super(props);
 
-
         this.state = {
-            contacts: getContacts(),
-            keyword: '',
+            contacts: [],
+            keyword: props.defaultKeyword || '',
         }
 
         this.onDeleteHandler = this.onDeleteHandler.bind(this);
         this.onKeywordChangeHandler = this.onKeywordChangeHandler.bind(this);
     }
 
-    onDeleteHandler(id) {
-        deleteContact(id);
+    async componentDidMount() {
+        const { data } = await getContacts();
 
-
-        // update contact from data.js
         this.setState(() => {
             return {
-                contacts: getContacts(),
+                contacts: data
+            }
+        })
+    }
+
+    async onDeleteHandler(id) {
+        await deleteContact(id);
+
+        // update the contact state from api.js
+        const { data } = await getContacts();
+        this.setState(() => {
+            return {
+                contacts: data,
             }
         });
     }
@@ -36,6 +58,8 @@ class HomePage extends React.Component {
                 keyword,
             }
         });
+
+        this.props.keywordChange(keyword);
     }
 
     render() {
@@ -45,15 +69,22 @@ class HomePage extends React.Component {
             );
         });
 
-
         return (
-            <section>
-                <SearchBar keyword={this.state.keyword} keywordChange={this.onKeywordChangeHandler} />
-                <h2>Daftar Kontak</h2>
-                <ContactList contacts={contacts} onDelete={this.onDeleteHandler} />
-            </section>
+            <LocaleConsumer>
+                {
+                    ({ locale }) => {
+                        return (
+                            <section>
+                                <SearchBar keyword={this.state.keyword} keywordChange={this.onKeywordChangeHandler} />
+                                <h2>{locale === 'id' ? 'Daftar Kontak' : 'Contacts List'}</h2>
+                                <ContactList contacts={contacts} onDelete={this.onDeleteHandler} />
+                            </section>
+                        )
+                    }
+                }
+            </LocaleConsumer>
         )
     }
 }
 
-export default HomePage;
+export default HomePageWrapper;
